@@ -3,6 +3,7 @@
  * the guest can read files from its rootfs.
  */
 #include <stdio.h>
+#include <unistd.h>
 
 int main(void)
 {
@@ -21,5 +22,11 @@ int main(void)
 	}
 	printf("\n%s", line);
 	fclose(f);
+
+	for (int i = 1; i < 2; i++) {
+		fflush(stdout);
+		sleep(1);
+	}
+
 	return 0;
 }

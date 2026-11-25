@@ -21,5 +21,11 @@ int main(void)
 	printf("GID: %d ", (int)getgid());
 	printf("WD: %s ", cwd);
 	printf("URUNC: %s\n", urunc ? urunc : "(null)");
+
+	for (int i = 1; i < 2; i++) {
+		fflush(stdout);
+		sleep(1);
+	}
+
 	return 0;
 }
