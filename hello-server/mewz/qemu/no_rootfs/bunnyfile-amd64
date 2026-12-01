@@ -1,0 +1,20 @@
+#syntax=harbor.nbfc.io/nubificus/bunny:amd64-d672952@sha256:1baed1b1ea9da434de034cae070eb40be89fe7b52992bd67a86d640281a67951
+# bunny main d672952 (unreleased, after v0.0.5): reads this file from its own directory and supports workdir.
+#
+# This bunnyfile uses bunny's Containerfile syntax. The bunnyfile syntax has
+# no way to say "no rootfs" for a framework on bunny's generic path: it
+# defaults the rootfs to a raw one and sets mountRootfs=true. urunc then
+# fails, because Mewz cannot mount the container rootfs.
+FROM scratch
+
+# Mewz with hello_server linked in, built by prebuild.sh.
+COPY mewz.elf /.boot/kernel
+
+LABEL com.urunc.unikernel.unikernelType=mewz
+LABEL com.urunc.unikernel.hypervisor=qemu
+LABEL com.urunc.unikernel.binary=/.boot/kernel
+LABEL com.urunc.unikernel.mountRootfs=false
+
+# The command is not used: the application is part of the kernel and urunc
+# passes Mewz only its network configuration. It is the old image's command.
+CMD ["/hello_server.wasm"]

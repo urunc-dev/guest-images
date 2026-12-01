@@ -1,0 +1,24 @@
+#syntax=harbor.nbfc.io/nubificus/bunny:arm64-d672952@sha256:4f15813bdc3ac99b3136f1ae4f411473dd64c7dca3a0b8de2b095c08b31808d5
+# bunny main d672952 (unreleased, after v0.0.5): reads this file from its own directory and supports workdir.
+version: v0.1
+
+platforms:
+  framework: rumprun
+  monitor: spt
+  architecture: arm64
+
+rootfs:
+  # The redis configuration files of rumprun-packages, fetched by
+  # prebuild.sh. urunc mounts the rootfs at /data in the guest.
+  from: scratch
+  type: raw
+  include:
+    - conf/redis.conf:/conf/redis.conf
+    - conf/redisaof.conf:/conf/redisaof.conf
+
+kernel:
+  # redis 3.0.6 baked into a rumprun unikernel for solo5-spt by prebuild.sh.
+  from: local
+  path: redis.spt
+
+cmd: ["redis-server", "/data/conf/redis.conf"]

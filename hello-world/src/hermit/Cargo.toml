@@ -1,0 +1,9 @@
+# The application of hello-world-hermit-qemu-initrd, from
+# hermit-os/hermit-rs-template. The hermit crate builds the Hermit kernel
+# 0.13.0 from source and links it into the application.
+[package]
+name = "hello-world"
+edition = "2024"
+
+[target.'cfg(target_os = "hermit")'.dependencies]
+hermit = { git = "https://github.com/hermit-os/hermit-rs.git", tag = "hermit-0.13.0" }

@@ -49,14 +49,30 @@ CI builds each architecture of an image on a native runner, in this order:
    writes into the build context is available to the bunnyfile; gitignore
    it. For example, `chttp/unikraft/qemu/initrd/prebuild.sh` compiles
    `chttp/src/chttp.c` into the binary that chttp's bunnyfile puts in its
-   rootfs. Scripts that several images' `prebuild.sh` share live in
-   `scripts/`. For example, bunny cannot build a block rootfs from an image
-   yet, so the `prebuild.sh` of a block image calls `scripts/ext4-rootfs.sh`
-   with the image and a size, and the bunnyfile takes the resulting
-   `rootfs.ext4` (`rootfs: from: local, path: rootfs.ext4, type: block`).
-   `scripts/cpio-rootfs.sh` does the same for an initrd, from a directory
-   (`path: rootfs.cpio, type: initrd`), and `scripts/cc-static.sh` compiles
-   the small C programs that some test images run into static binaries.
+   rootfs.
+
+   Scripts that several images' `prebuild.sh` share live in `scripts/`:
+
+   - `ext4-rootfs.sh` builds `rootfs.ext4` from an image and a size, since
+     bunny cannot build a block rootfs from an image yet. The bunnyfile then
+     takes it with `rootfs: from: local, path: rootfs.ext4, type: block`.
+   - `cpio-rootfs.sh` does the same for an initrd, from a directory
+     (`path: rootfs.cpio, type: initrd`). It adds urunit unless
+     `URUNIT=none` is set.
+   - `cc-static.sh` compiles the small C programs that some test images run
+     into static binaries, or into static PIEs with `PIE=1`.
+   - `elf-rootfs.sh` copies programs out of an image, with the libraries
+     they link, for images that run an upstream build (eg. nginx or redis).
+   - `rumprun.sh` runs a build in the rumprun toolchain.
+   - `mirage-unikernel.sh` builds a MirageOS unikernel from mirage-skeleton.
+
+   bunny builds no unikernels itself. For the unikernel frameworks,
+   `prebuild.sh` builds the unikernel and the bunnyfile takes it as a local
+   kernel (`kernel: from: local, path: <file>`). Unikraft images are the
+   exception: they run Linux binaries on Unikraft's ELF loader, from the
+   `unikraft.org/base` kernel image. The loader needs no urunit and takes
+   static PIEs or dynamically linked programs.
+
 3. **Build `bunnyfile-<arch>`** with bunny, from the build context. Outside
    pull requests, the result is pushed as `<arch>-<commit sha>`.
 
