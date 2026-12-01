@@ -69,9 +69,11 @@ CI builds each architecture of an image on a native runner, in this order:
    bunny builds no unikernels itself. For the unikernel frameworks,
    `prebuild.sh` builds the unikernel and the bunnyfile takes it as a local
    kernel (`kernel: from: local, path: <file>`). Unikraft images are the
-   exception: they run Linux binaries on Unikraft's ELF loader, from the
-   `unikraft.org/base` kernel image. The loader needs no urunit and takes
-   static PIEs or dynamically linked programs.
+   exception: they run Linux binaries on Unikraft's ELF loader. The qemu
+   initrd images take it from the `unikraft.org/base` kernel image, and the
+   Firecracker and 9pfs images from the `unikraft-kernel` images built in
+   `unikraft_kernel/`. The loader needs no urunit and takes static PIEs or
+   dynamically linked programs.
 
 3. **Build `bunnyfile-<arch>`** with bunny, from the build context. Outside
    pull requests, the result is pushed as `<arch>-<commit sha>`.
