@@ -57,6 +57,12 @@ CI builds each architecture of an image on a native runner, in this order:
    `scripts/cpio-rootfs.sh` does the same for an initrd, from a directory
    (`path: rootfs.cpio, type: initrd`), and `scripts/cc-static.sh` compiles
    the small C programs that some test images run into static binaries.
+   Unikraft images run Linux binaries on Unikraft's ELF loader, which needs
+   no urunit and takes static PIEs or dynamically linked programs. So their
+   `prebuild.sh` calls `cc-static.sh` with `PIE=1` and `cpio-rootfs.sh` with
+   `URUNIT=none`. `scripts/elf-rootfs.sh` copies a program out of an image,
+   together with the libraries it links, for images that run an upstream
+   build such as nginx or redis.
 3. **Build `bunnyfile-<arch>`** with bunny, from the build context. Outside
    pull requests, the result is pushed as `<arch>-<commit sha>`.
 
