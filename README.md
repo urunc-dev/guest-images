@@ -63,6 +63,10 @@ CI builds each architecture of an image on a native runner, in this order:
    `URUNIT=none`. `scripts/elf-rootfs.sh` copies a program out of an image,
    together with the libraries it links, for images that run an upstream
    build such as nginx or redis.
+   bunny does not build rumprun unikernels, so the `prebuild.sh` of a
+   rumprun image runs its build in the rumprun toolchain with
+   `scripts/rumprun.sh`, and the bunnyfile takes the unikernel as a local
+   kernel (`kernel: from: local, path: <file>`).
 3. **Build `bunnyfile-<arch>`** with bunny, from the build context. Outside
    pull requests, the result is pushed as `<arch>-<commit sha>`.
 
