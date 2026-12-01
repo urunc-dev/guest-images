@@ -1,2 +1,4 @@
 /rootfs/
 /rootfs.cpio
+/hermit-loader
+/hello-hermit

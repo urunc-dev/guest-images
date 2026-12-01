@@ -1,0 +1,4 @@
+# rust-std-hermit only exists for specific stable releases, so the toolchain
+# must match the rust-std-hermit release that prebuild.sh installs.
+[toolchain]
+channel = "1.93.1"
