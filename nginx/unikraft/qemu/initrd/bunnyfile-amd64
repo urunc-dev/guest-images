@@ -1,0 +1,25 @@
+#syntax=harbor.nbfc.io/nubificus/bunny:amd64-d672952@sha256:1baed1b1ea9da434de034cae070eb40be89fe7b52992bd67a86d640281a67951
+# bunny main d672952 (unreleased, after v0.0.5): reads this file from its own directory and supports workdir.
+version: v0.1
+
+platforms:
+  framework: unikraft
+  version: 0.21.0
+  monitor: qemu
+  architecture: x86
+
+rootfs:
+  # An initrd with nginx 1.31.8 and its libraries, built by prebuild.sh.
+  from: local
+  path: rootfs.cpio
+  type: initrd
+
+kernel:
+  # The qemu/x86_64 entry of unikraft.org/base (org.unikraft.kernel.version
+  # 0.21.0~476b59c), copied to harbor, as chttp-unikraft-qemu-initrd uses it.
+  from: harbor.nbfc.io/nubificus/unikraft-base:0.21.0-476b59c@sha256:cdbe075cf813c1a3fc0beda95483227a5bad229fd55998b0fec18d53c63a41af
+  path: /unikraft/bin/kernel
+
+# -e stderr: nginx opens its error log before it reads nginx.conf, and the
+# initrd has no /var/log.
+cmd: ["/usr/sbin/nginx", "-e", "stderr", "-c", "/nginx/conf/nginx.conf"]
