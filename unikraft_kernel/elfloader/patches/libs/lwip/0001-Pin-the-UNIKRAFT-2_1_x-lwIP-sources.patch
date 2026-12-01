@@ -1,0 +1,27 @@
+From: Anastassios Nanos <ananos@nubificus.co.uk>
+Subject: [PATCH] Pin the UNIKRAFT-2_1_x lwIP sources
+
+The default lwIP version downloads the head of the UNIKRAFT-2_1_x branch
+of fork-lwip without a checksum, so the sources can change under the
+same lib-lwip commit. Fetch the current head, bef26c4, by commit and
+check its archive against a SHA-256.
+---
+diff --git a/Makefile.uk b/Makefile.uk
+index cae20a5..b3f81c7 100644
+--- a/Makefile.uk
++++ b/Makefile.uk
+@@ -42,9 +42,11 @@ $(eval $(call addlib_s,liblwip,$(CONFIG_LIBLWIP)))
+ # Sources
+ ################################################################################
+ ifeq ($(CONFIG_LWIP_UNIKRAFT21X),y)
+-LIBLWIP_BRANCH=UNIKRAFT-2_1_x
+-LIBLWIP_ZIPNAME=fork-lwip-$(LIBLWIP_BRANCH)
+-LIBLWIP_URL=https://github.com/unikraft/fork-lwip/archive/refs/heads/$(LIBLWIP_BRANCH).zip
++# The head of the UNIKRAFT-2_1_x branch, pinned
++LIBLWIP_COMMIT=bef26c44236a078d4352e76392ef16f019bea501
++LIBLWIP_ZIPNAME=fork-lwip-$(LIBLWIP_COMMIT)
++LIBLWIP_URL=https://github.com/unikraft/fork-lwip/archive/$(LIBLWIP_COMMIT).zip
++LIBLWIP_ORIGIN_SHA256=0e7de8cd81d29194b6eb587968d11b9d30f74f0230351e63a4178a72cd307cac
+ else ifeq ($(CONFIG_LWIP_LATEST21X),y)
+ LIBLWIP_BRANCH=STABLE-2_1_x
+ LIBLWIP_ZIPNAME=fork-lwip-$(LIBLWIP_BRANCH)
