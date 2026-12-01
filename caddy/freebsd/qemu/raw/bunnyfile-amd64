@@ -1,0 +1,31 @@
+#syntax=harbor.nbfc.io/nubificus/bunny:amd64-d672952@sha256:1baed1b1ea9da434de034cae070eb40be89fe7b52992bd67a86d640281a67951
+# bunny main d672952 (unreleased, after v0.0.5): reads this file from its own directory and supports workdir.
+version: v0.1
+
+platforms:
+  framework: freebsd
+  monitor: qemu
+  architecture: x86
+
+rootfs:
+  # caddy 2.11.9 and urunit 86913f1 for FreeBSD, from rootfs/, which
+  # prebuild.sh builds.
+  from: scratch
+  type: raw
+  include:
+    - rootfs/urunit:/urunit
+    - rootfs/usr/local/bin/caddy:/usr/local/bin/caddy
+    - rootfs/etc/Caddyfile:/etc/Caddyfile
+    - rootfs/var/www/index.html:/var/www/index.html
+    # The mount point of devfs, and a /tmp for caddy.
+    - rootfs/dev:/dev
+    - rootfs/tmp:/tmp
+
+kernel:
+  # FreeBSD 14.4-RELEASE with the MICROVM configuration, built by
+  # prebuild.sh.
+  from: local
+  path: kernel
+
+entrypoint: ["/urunit"]
+cmd: ["/usr/local/bin/caddy", "run", "--config", "/etc/Caddyfile"]
