@@ -1,0 +1,25 @@
+From: Anastassios Nanos <ananos@nubificus.co.uk>
+Subject: [PATCH] lib/vfscore: Default to ramfs=2 for extract volumes
+
+An "extract" volume without a "ramfs" option mounts no ramfs, so it
+fails when nothing is mounted at its path yet. urunc passes
+"initrd0:/:extract:::" in vfs.fstab, which then only works on kernels
+that mount a root of their own first. Treat a missing option as
+"ramfs=2": mount a ramfs only if nothing else is mounted. This only
+changes the case that used to fail, and explicit options still apply.
+---
+diff --git a/lib/vfscore/automount.c b/lib/vfscore/automount.c
+index e20987a..517b5f9 100644
+--- a/lib/vfscore/automount.c
++++ b/lib/vfscore/automount.c
+@@ -425,7 +425,9 @@ extern const char vfscore_einitrd_end;
+ static inline int vfscore_extract_parse_opts(const char *opts)
+ {
+ 	const char *arg, *iter;
+-	int optflags = 0x0;
++	/* Without a "ramfs" option, behave as "ramfs=2" */
++	int optflags = LIBVFSCORE_EXTRACTOPT_MOUNT_RAMFS |
++		       LIBVFSCORE_EXTRACTOPT_MOUNT_IFNOMOUNT;
+ 	char strbuf[64];
+ 	ssize_t match;
+ 	size_t cpylen;

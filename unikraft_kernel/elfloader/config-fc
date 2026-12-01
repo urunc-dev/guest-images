@@ -1,0 +1,3 @@
+# Firecracker: virtio devices on MMIO, declared on the command line.
+CONFIG_KVM_VMM_FIRECRACKER=y
+CONFIG_LIBVIRTIO_MMIO=y

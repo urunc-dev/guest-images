@@ -1,0 +1,22 @@
+From: Anastassios Nanos <ananos@nubificus.co.uk>
+Subject: [PATCH] autogen: Create configuration files with their mode
+
+cf_create() creates a file with mode 0 and sets its mode with chmod()
+afterwards. On a 9pfs root the server then refuses to open the new file
+for writing, and the boot fails with EACCES on /etc/resolv.conf. Pass
+the mode to open() instead. The chmod() that follows stays, for files
+that already exist.
+---
+diff --git a/autogen/conffile.c b/autogen/conffile.c
+index 2cd8f67..27965b6 100644
+--- a/autogen/conffile.c
++++ b/autogen/conffile.c
+@@ -87,7 +87,7 @@ int cf_create(const char *fpath, mode_t fmode)
+ 	}
+ 
+ 	uk_pr_info("Generating %s\n", fpath);
+-	fd = (int) uk_syscall_r_open((long) fpath, (long) O_CREAT|O_WRONLY|O_TRUNC, 0);
++	fd = (int) uk_syscall_r_open((long) fpath, (long) O_CREAT|O_WRONLY|O_TRUNC, (long) fmode);
+ 	if (unlikely(fd < 0)) {
+ 		uk_pr_err("%s: Failed to create: %s (%d)\n",
+ 			  fpath, strerror(-fd), -fd);

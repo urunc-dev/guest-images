@@ -1,0 +1,3 @@
+# QEMU: virtio devices on PCI.
+CONFIG_KVM_VMM_QEMU=y
+CONFIG_LIBVIRTIO_PCI=y

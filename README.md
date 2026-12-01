@@ -238,6 +238,52 @@ This produces `vmlinux` and `arch/x86/boot/bzImage`. On arm64 use
 to the CI one. For that, use the pinned compiler image and the `KBUILD_BUILD_*`
 settings from the "Build kernel" step in `.github/workflows/build-linux-kernels.yml`.
 
+## Unikraft kernels
+
+Unikraft images run Linux programs on Unikraft's ELF loader. The loader
+kernels are built from source in this repository, one directory per kernel:
+
+```
+unikraft_kernel/<name>/sources          repositories and commits to build from
+unikraft_kernel/<name>/config           options for every platform
+unikraft_kernel/<name>/config-<plat>    options for one platform (qemu, fc)
+unikraft_kernel/<name>/patches/<dir>/   patches to apply to one source
+```
+
+`.github/workflows/build-unikraft-kernels.yml` builds each
+`config-<plat>` with `unikraft_kernel/build.sh` and, on `main`, publishes it
+as a signed linux/amd64 image with the kernel at `/.boot/kernel`:
+
+```
+unikraft_kernel/<name>/config-<plat>  ->  ghcr.io/urunc-dev/guest-images/unikraft-kernel:<name>-<plat>
+```
+
+Each image also ships the expanded `.config` and the license files of its
+sources under `/.boot/`. Pull requests build the kernels without publishing
+them, and fail if `make defconfig` dropped an option of the config. The build
+is reproducible: the sources, the downloads of the build and the compiler are
+pinned, and the build time, user and host are fixed.
+
+`elfloader` is the only kernel at the moment. It follows the
+`unikraft.org/base` kernel of [unikraft/catalog](https://github.com/unikraft/catalog),
+on Unikraft 0.21.0, with one difference: nothing is mounted at `/` before the
+`vfs.fstab` that urunc passes, so the same kernel boots an initrd or a 9pfs
+root. Its patches say what each one fixes.
+
+To build a kernel locally, with Docker:
+
+```sh
+bash unikraft_kernel/build.sh elfloader fc out
+```
+
+Reference a published kernel in a bunnyfile by its linux/amd64 digest:
+
+```yaml
+kernel:
+  from: ghcr.io/urunc-dev/guest-images/unikraft-kernel@sha256:<amd64 digest>
+  path: /.boot/kernel
+```
+
 ## License
 
 The files in this repository are licensed under the [Apache License 2.0](LICENSE).
@@ -247,4 +293,5 @@ That license does not extend to:
 - The submodules (`mirage-skeleton`, `unikernel-httpreply`, `unikernel-redis`), which keep their own licenses.
 - The software inside the published images:
   - The Linux kernels are licensed under `GPL-2.0-only WITH Linux-syscall-note`. Each is built from an unmodified [kernel.org](https://kernel.org) release, using the defconfig under `linux_kernel/` and `.github/workflows/build-linux-kernels.yml`. Each `linux-kernel` image ships the license and the expanded `.config` under `/.boot/`. Its labels name the exact source tarball and its SHA-256 (`com.urunc.kernel.tarball`, `com.urunc.kernel.tarball.sha256`) and the defconfig it was built from (`com.urunc.kernel.defconfig`).
+  - The Unikraft kernels are licensed under `BSD-3-Clause`. Each is built from the commits in `unikraft_kernel/<name>/sources`, with the patches next to it, using `unikraft_kernel/build.sh`. Each `unikraft-kernel` image ships the license files of its sources and the expanded `.config` under `/.boot/`.
   - The unikernel frameworks, applications and root filesystems in the images are under their own licenses.
