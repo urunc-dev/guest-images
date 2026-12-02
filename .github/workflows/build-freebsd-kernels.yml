@@ -1,0 +1,256 @@
+name: Build FreeBSD kernels
+
+# Builds the FreeBSD kernels laid out as freebsd_kernel/<name>/ with
+# freebsd_kernel/build.sh, and publishes each as a signed linux/amd64 image
+# with the kernel at /.boot/kernel:
+#
+#   freebsd_kernel/<name>/config -> ghcr.io/<repo>/freebsd-kernel:<name>
+#
+# Each image also carries the kernel configuration, the FreeBSD license and
+# the makefs of the same build (/.boot/tools/makefs), which the images with
+# a UFS rootfs use. On push and pull_request only the changed directories
+# are built, unless build.sh or this workflow changed, which builds every
+# kernel. Pull requests build without pushing and upload the kernels as
+# artifacts. Kernels are reproducible: build.sh pins the sources, the build
+# image and its packages.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'freebsd_kernel/**'
+      - '.github/workflows/build-freebsd-kernels.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'freebsd_kernel/**'
+      - '.github/workflows/build-freebsd-kernels.yml'
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "Only build this kernel (microvm or freebsd_kernel/microvm); empty builds all"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# As in build-linux-kernels.yml: a new push to a pull request cancels its
+# previous run, while pushes and manual runs always finish, so that a kernel
+# is never left pushed but unsigned.
+concurrency:
+  group: >-
+    ${{ github.event_name == 'pull_request'
+    && format('{0}-{1}', github.workflow, github.event.pull_request.number)
+    || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  REGISTRY_IMAGE: ghcr.io/${{ github.repository }}/freebsd-kernel
+
+jobs:
+  discover:
+    name: Discover kernels to build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lists PR files through the API
+    outputs:
+      builds: ${{ steps.scan.outputs.builds }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Find changed kernels
+      id: changes
+      if: ${{ github.event_name != 'workflow_dispatch' }}
+      uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+      with:
+        list-files: json
+        filters: |
+          kernels:
+            - 'freebsd_kernel/*/**'
+          shared:
+            - 'freebsd_kernel/build.sh'
+            - '.github/workflows/build-freebsd-kernels.yml'
+
+    # Emits one build per kernel directory, e.g. [{"name":"microvm"}]
+    - name: Discover kernels
+      id: scan
+      env:
+        MODE: >-
+          ${{ (github.event_name == 'workflow_dispatch' || steps.changes.outputs.shared == 'true')
+          && 'all' || 'changed' }}
+        CHANGED_FILES: ${{ steps.changes.outputs.kernels_files }}
+        FILTER: ${{ inputs.filter }}
+      run: |
+        set -euo pipefail
+
+        CHANGED_DIRS=null
+        if [ "$MODE" = changed ]; then
+          CHANGED_DIRS=$(jq -c 'map(split("/")[0:2] | join("/")) | unique' <<< "${CHANGED_FILES:-[]}")
+        fi
+
+        # Accept the filter as a name (microvm) or a path
+        # (freebsd_kernel/microvm/).
+        FILTER=${FILTER#freebsd_kernel/}
+        FILTER=${FILTER%/}
+
+        BUILDS=$(find freebsd_kernel -mindepth 2 -maxdepth 2 -type f -name config | sort \
+          | jq -R -s -c --argjson changed "$CHANGED_DIRS" --arg filter "$FILTER" '
+            split("\n")
+            | map(select(length > 0) | split("/") | {name: .[1]})
+            | map(select(($changed == null) or (("freebsd_kernel/" + .name) as $d | any($changed[]; . == $d))))
+            | map(select(($filter == "") or .name == $filter))
+          ')
+
+        if [ -n "$FILTER" ] && [ "$BUILDS" = "[]" ]; then
+          echo "::error::No kernel named '${FILTER}': expected freebsd_kernel/${FILTER}/config"
+          exit 1
+        fi
+
+        echo "Kernels to build: $BUILDS"
+        echo "builds=$BUILDS" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.name }}
+    needs: discover
+    if: ${{ needs.discover.outputs.builds != '[]' }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.builds) }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    # build.sh fails if the source tarball does not match its SHA-256, a
+    # patch does not apply, or the build fails.
+    - name: Build kernel
+      env:
+        NAME: ${{ matrix.name }}
+      run: |
+        set -euo pipefail
+        bash freebsd_kernel/build.sh "$NAME" out
+        echo "Built ${NAME}: $(du -h out/kernel | cut -f1), sha256 $(sha256sum out/kernel | cut -d' ' -f1)"
+
+    - name: Upload kernel
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: freebsd-kernel-${{ matrix.name }}
+        path: out/
+
+  publish:
+    name: publish ${{ matrix.name }}
+    needs: [discover, build]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request'
+      && needs.discover.result == 'success' && needs.discover.outputs.builds != '[]' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write # for signing the images
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.builds) }}
+    steps:
+    # Full history, to check whether a newer commit changed this kernel.
+    - name: Checkout code
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        fetch-depth: 0
+
+    # Fails when this kernel did not build, which skips publishing it.
+    - name: Download kernel
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: freebsd-kernel-${{ matrix.name }}
+        path: dist
+
+    # Pin the buildkit daemon: different buildkit versions produce different
+    # layers from the same inputs, which would break reproducible images.
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      with:
+        driver-opts: image=moby/buildkit:v0.34.0
+
+    - name: Install Cosign
+      uses: sigstore/cosign-installer@e1523de7571e31dbe865fd2e80c5c7c23ae71eb4 # v3.4.0
+
+    - name: Log into registry ${{ env.REGISTRY }}
+      uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # The image is pushed by digest and tagged through a one-entry index:
+    # <name> and <name>-<sha>. Bunnyfiles should pin the linux/amd64 digest.
+    # The commit is carried by the tag and the signature rather than a
+    # label, so an unchanged kernel keeps its digest.
+    - name: Publish ${{ env.REGISTRY_IMAGE }}:${{ matrix.name }}
+      env:
+        NAME: ${{ matrix.name }}
+        SHA: ${{ github.sha }}
+        DEFAULT_BRANCH: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        MAIN: ${{ github.event.repository.default_branch }}
+      run: |
+        set -euo pipefail
+        read -r TARBALL TARBALL_SHA256 < <(grep -vE '^\s*(#|$)' "freebsd_kernel/${NAME}/source")
+
+        # Runs on the default branch never cancel each other, so an older run
+        # can finish after a newer one. Only move the <name> tag if no newer
+        # commit changed this kernel or how it is built.
+        LATEST=false
+        if [ "$DEFAULT_BRANCH" = true ]; then
+          git fetch --quiet origin "$MAIN"
+          NEWER=$(git log --format=%h "${SHA}..FETCH_HEAD" -- "freebsd_kernel/${NAME}" \
+            freebsd_kernel/build.sh .github/workflows/build-freebsd-kernels.yml)
+          if [ -z "$NEWER" ]; then
+            LATEST=true
+          else
+            echo "::notice::Newer commits change ${NAME} (${NEWER//$'\n'/, }); only tagging ${NAME}-${SHA}"
+          fi
+        fi
+
+        # Clamp every timestamp to the epoch so identical kernels produce
+        # identical image digests.
+        printf 'FROM scratch\nCOPY kernel config /.boot/\nCOPY LICENSES /.boot/LICENSES\nCOPY tools /.boot/tools\n' \
+          | docker buildx build \
+            --platform linux/amd64 \
+            --file - \
+            --build-arg SOURCE_DATE_EPOCH=0 \
+            --label "org.opencontainers.image.licenses=BSD-2-Clause" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "com.urunc.kernel.tarball=${TARBALL}" \
+            --label "com.urunc.kernel.tarball.sha256=${TARBALL_SHA256}" \
+            --label "com.urunc.kernel.config=freebsd_kernel/${NAME}" \
+            --provenance=false \
+            --output "type=image,name=${REGISTRY_IMAGE},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true" \
+            --metadata-file meta.json \
+            dist
+        KERNEL="${REGISTRY_IMAGE}@$(jq -r '."containerimage.digest"' meta.json)"
+        echo "linux/amd64: ${KERNEL}"
+
+        TAGS=(-t "${REGISTRY_IMAGE}:${NAME}-${SHA}")
+        if [ "$LATEST" = true ]; then
+          TAGS+=(-t "${REGISTRY_IMAGE}:${NAME}")
+        fi
+        docker buildx imagetools create "${TAGS[@]}" "$KERNEL"
+        DIGEST=$(docker buildx imagetools inspect "${REGISTRY_IMAGE}:${NAME}-${SHA}" --format '{{json .Manifest}}' | jq -r .digest)
+        echo "index: ${REGISTRY_IMAGE}@${DIGEST}"
+
+        # --recursive also signs the linux/amd64 image, which is what
+        # bunnyfiles pin and what cosign verify gets pointed at.
+        cosign sign --yes --recursive "${REGISTRY_IMAGE}@${DIGEST}" \
+          -a "repo=${GITHUB_REPOSITORY}" \
+          -a "workflow=${GITHUB_WORKFLOW}" \
+          -a "ref=${SHA}" \
+          -a "kernel=${NAME}" \
+          -a "author=Nubificus LTD"

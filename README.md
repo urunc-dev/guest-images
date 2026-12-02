@@ -238,6 +238,58 @@ This produces `vmlinux` and `arch/x86/boot/bzImage`. On arm64 use
 to the CI one. For that, use the pinned compiler image and the `KBUILD_BUILD_*`
 settings from the "Build kernel" step in `.github/workflows/build-linux-kernels.yml`.
 
+## FreeBSD kernels
+
+FreeBSD images boot a kernel built from source in this repository, one
+directory per kernel:
+
+```
+freebsd_kernel/<name>/source     URL and SHA-256 of the FreeBSD source tarball
+freebsd_kernel/<name>/config     kernel configuration
+freebsd_kernel/<name>/patches/   patches to apply to the sources
+```
+
+FreeBSD publishes only the GENERIC kernel, and it does not boot the way urunc
+starts a guest: through PVH, without loader(8). GENERIC resets the guest on
+QEMU's microvm machine, and on Firecracker it stops at the legacy PCI ports.
+It also has p9fs only as a module, and without a loader nothing loads one.
+
+`.github/workflows/build-freebsd-kernels.yml` builds each kernel with
+`freebsd_kernel/build.sh` and, on `main`, publishes it as a signed linux/amd64
+image with the kernel at `/.boot/kernel`:
+
+```
+freebsd_kernel/<name>/config  ->  ghcr.io/urunc-dev/guest-images/freebsd-kernel:<name>
+```
+
+Each image also ships the kernel configuration and the FreeBSD license under
+`/.boot/`, and FreeBSD's makefs, built for Linux, at `/.boot/tools/makefs`.
+Images with a UFS rootfs make it with that makefs, in the Ubuntu image that
+`build.sh` pins, since makefs needs its glibc. Pull requests build the kernels
+without publishing them. The build is reproducible: the sources, the build
+image and its packages are pinned, and FreeBSD leaves the build time, user and
+host out of the kernel.
+
+`microvm` is the only kernel at the moment. It is FreeBSD 14.4-RELEASE with
+the `FIRECRACKER` configuration, without its debugging options, with ACPI
+enabled and with p9fs built in, so the same kernel boots on QEMU's microvm
+machine and on Firecracker (1.12 or later), from a UFS or a 9p root. The
+header of its `config` lists every change.
+
+To build a kernel locally, with Docker (about 10 minutes):
+
+```sh
+bash freebsd_kernel/build.sh microvm out
+```
+
+Reference a published kernel in a bunnyfile by its linux/amd64 digest:
+
+```yaml
+kernel:
+  from: ghcr.io/urunc-dev/guest-images/freebsd-kernel@sha256:<amd64 digest>
+  path: /.boot/kernel
+```
+
 ## License
 
 The files in this repository are licensed under the [Apache License 2.0](LICENSE).
@@ -247,4 +299,5 @@ That license does not extend to:
 - The submodules (`mirage-skeleton`, `unikernel-httpreply`, `unikernel-redis`), which keep their own licenses.
 - The software inside the published images:
   - The Linux kernels are licensed under `GPL-2.0-only WITH Linux-syscall-note`. Each is built from an unmodified [kernel.org](https://kernel.org) release, using the defconfig under `linux_kernel/` and `.github/workflows/build-linux-kernels.yml`. Each `linux-kernel` image ships the license and the expanded `.config` under `/.boot/`. Its labels name the exact source tarball and its SHA-256 (`com.urunc.kernel.tarball`, `com.urunc.kernel.tarball.sha256`) and the defconfig it was built from (`com.urunc.kernel.defconfig`).
+  - The FreeBSD kernels, and the makefs that ships with them, are licensed under `BSD-2-Clause`. Each is built from a FreeBSD release source tarball, with the patches under `freebsd_kernel/<name>/patches/`, using `freebsd_kernel/build.sh`. Each `freebsd-kernel` image ships the FreeBSD license and the kernel configuration under `/.boot/`. Its labels name the exact source tarball and its SHA-256 (`com.urunc.kernel.tarball`, `com.urunc.kernel.tarball.sha256`) and the configuration it was built from (`com.urunc.kernel.config`).
   - The unikernel frameworks, applications and root filesystems in the images are under their own licenses.
