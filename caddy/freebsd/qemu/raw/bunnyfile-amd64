@@ -22,10 +22,9 @@ rootfs:
     - rootfs/tmp:/tmp
 
 kernel:
-  # FreeBSD 14.4-RELEASE with the MICROVM configuration, built by
-  # prebuild.sh.
-  from: local
-  path: kernel
+  # FreeBSD 14.4 microvm kernel from freebsd_kernel/, built by build-freebsd-kernels.yml.
+  from: ghcr.io/urunc-dev/guest-images/freebsd-kernel@sha256:FREEBSD_MICROVM_DIGEST
+  path: /.boot/kernel
 
 entrypoint: ["/urunit"]
 cmd: ["/usr/local/bin/caddy", "run", "--config", "/etc/Caddyfile"]
