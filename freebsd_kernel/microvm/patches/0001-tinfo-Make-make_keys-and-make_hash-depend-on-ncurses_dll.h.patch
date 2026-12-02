@@ -1,0 +1,22 @@
+tinfo: Make make_keys and make_hash depend on ncurses_dll.h
+
+make_keys and make_hash include ncurses_dll.h, which is generated, but
+their rules do not depend on it. A parallel kernel-toolchain can then
+compile them before the header exists and fail with "'ncurses_dll.h' file
+not found".
+
+--- a/lib/ncurses/tinfo/Makefile
++++ b/lib/ncurses/tinfo/Makefile
+@@ -284,10 +284,10 @@
+ DEPENDOBJS+= make_hash make_keys
+ build-tools: make_hash make_keys
+ 
+-make_keys: make_keys.c names.c ncurses_def.h ${HEADERS} ${BUILD_TOOLS_META}
++make_keys: make_keys.c names.c ncurses_def.h ${HEADERS} ${SRCHDRS} ${BUILD_TOOLS_META}
+ 	${CC:N${CCACHE_BIN}} -o $@ ${CFLAGS} ${NCURSES_DIR}/ncurses/tinfo/make_keys.c
+ 
+-make_hash: make_hash.c hashsize.h ncurses_def.h ${HEADERS} ${BUILD_TOOLS_META}
++make_hash: make_hash.c hashsize.h ncurses_def.h ${HEADERS} ${SRCHDRS} ${BUILD_TOOLS_META}
+ 	${CC:N${CCACHE_BIN}} -o $@ ${CFLAGS} -DMAIN_PROGRAM \
+ 		${NCURSES_DIR}/ncurses/tinfo/make_hash.c
+ .endif

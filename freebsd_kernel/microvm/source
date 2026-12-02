@@ -1,0 +1,4 @@
+# The FreeBSD sources of this kernel: "<url> <sha256>". This is
+# 14.4-RELEASE (releng/14.4 at a456f852d145), with the SHA-256 from the
+# release's MANIFEST.
+https://download.freebsd.org/releases/amd64/amd64/14.4-RELEASE/src.txz 1b337069331dbf0791dc43129900377da256ba1ec0ef94e0d3f6e6232de84fe2
