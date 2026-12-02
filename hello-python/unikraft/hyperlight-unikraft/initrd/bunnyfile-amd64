@@ -1,0 +1,26 @@
+#syntax=harbor.nbfc.io/nubificus/bunny:amd64-d672952@sha256:1baed1b1ea9da434de034cae070eb40be89fe7b52992bd67a86d640281a67951
+# bunny main d672952 (unreleased, after v0.0.5): reads this file from its own directory and supports workdir.
+version: v0.1
+
+platforms:
+  framework: unikraft
+  version: 0.21.0
+  monitor: hyperlight-unikraft
+  architecture: x86
+
+rootfs:
+  # An initrd with Python 3.12, hluk's Python driver and hello.py, built by
+  # prebuild.sh.
+  from: local
+  path: rootfs.cpio
+  type: initrd
+
+kernel:
+  # The Unikraft elfloader kernel of hyperlight-unikraft v0.18.0, built by
+  # prebuild.sh. hluk boots it in place of the copy it embeds.
+  from: local
+  path: elfloader_hyperlight-x86_64
+
+# urunc hands the command to hluk as --guest-exec, and hl_pydriver runs it as
+# a Python script.
+cmd: ["/app/hello.py"]

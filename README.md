@@ -71,7 +71,9 @@ CI builds each architecture of an image on a native runner, in this order:
    kernel (`kernel: from: local, path: <file>`). Unikraft images are the
    exception: they run Linux binaries on Unikraft's ELF loader, from the
    `unikraft.org/base` kernel image. The loader needs no urunit and takes
-   static PIEs or dynamically linked programs.
+   static PIEs or dynamically linked programs. On `hyperlight-unikraft`,
+   `prebuild.sh` builds the elfloader kernel of the hluk release instead,
+   as hluk only boots a kernel built against its own `plat/hyperlight`.
 
 3. **Build `bunnyfile-<arch>`** with bunny, from the build context. Outside
    pull requests, the result is pushed as `<arch>-<commit sha>`.
