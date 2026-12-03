@@ -119,6 +119,13 @@ linux_kernel/<name>/defconfig-<arch>  ->  ghcr.io/urunc-dev/unikernel-build/linu
                                           ghcr.io/urunc-dev/unikernel-build/linux-kernel:<name>-compressed
 ```
 
+### Kernels
+
+| Kernel | Architectures | Configuration |
+| --- | --- | --- |
+| `generic` | amd64, arm64 | A general-purpose guest, with cgroups, namespaces, overlayfs, netfilter and IPVS. |
+| `minimal` | amd64 | `tinyconfig` plus the options in `linux_kernel/minimal/urunc.config`: PVH boot, a serial console, virtio over PCI and MMIO, `ip=` networking, and an ext4, 9p or virtiofs root filesystem. It boots on Qemu, Firecracker and Cloud Hypervisor, and its `bzImage` is about 2.4 MiB. |
+
 ### Kernel version
 
 Pin the kernel version with a `# KVER=x.y.z` line in the defconfig:
@@ -150,6 +157,17 @@ regenerating a defconfig.
    ```
 
    For arm64 use `arch/arm64/configs/` and `ARCH=arm64`.
+
+   The `minimal` defconfig is generated from the `urunc.config` fragment
+   next to it instead. Change the fragment, then regenerate the defconfig
+   as its header shows:
+
+   ```sh
+   cp linux_kernel/minimal/urunc.config linux-<version>/kernel/configs/
+   cd linux-<version>
+   make tinyconfig urunc.config
+   make savedefconfig    # writes ./defconfig
+   ```
 2. Save the result as `linux_kernel/<name>/defconfig-<arch>`, one file for
    each architecture you need (one or both), and add the `# KVER=` line if you
    want a pinned version.
@@ -223,7 +241,7 @@ kernel:
 Build on a host of the target architecture, so no cross-compiler is needed:
 
 ```sh
-KVER=6.18.57
+KVER=6.18.66
 curl -LO https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.xz
 tar -xf linux-${KVER}.tar.xz
 cp linux_kernel/generic/defconfig-amd64 linux-${KVER}/arch/x86/configs/urunc_defconfig
